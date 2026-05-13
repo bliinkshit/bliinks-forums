@@ -1,0 +1,17 @@
+[server]
+host = "127.0.0.1"
+port = 3000
+
+[general]
+title = "example"
+dev = true
+
+[database]
+url = "sqlite:./data.db?mode=rwc"
+
+[oauth]
+client_id = "your_client_id"
+client_secret = "your_client_secret"
+redirect_uri = "http://127.0.0.1:3000/auth/callback"
+base_url = "https://bliinks.net"
+token_encryption_key = "9d87d5dffde2026f239218b237446c875c9c501f3a7d7a54629277b7f075f59a" #dont forget to change this
