@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Categories{% endblock %}
+{% block content %}
+
+{% include "partials/navbar_main.html" %}
+
+{% if categories %}
+  <table class="table categories">
+    <thead>
+      <tr>
+        <th></th>
+        <th>Forum</th>
+        <th width="230px">Last Post</th>
+        <th width="70px">Posts</th>
+        {% if is_admin %}<th width="50px"></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for category in categories %}
+      <tr>
+        <td width="46px" height="46px" class="table-icon">
+          <img src="/static/icons/folder.png" width="32px" height="32px">
+        </td>
+        <td class="categories-title">
+          <a href="/categories/{{ category.slug }}" class="categories-name">
+            {{ category.name }}
+          </a>
+          {% if category.description %}
+            <div class="categories-description">
+              {{ category.description }}
+            </div>
+          {% endif %}
+        </td>
+        <td class="categories-lastpost">
+          {% if category.last_thread_id %}
+            <a class="categories-username" href="/categories/{{ category.slug }}/posts/{{ category.last_thread_id }}">
+              {{ category.last_thread_title | safe }}
+            </a>
+            <div class="categories-date">
+              {% set last_post_name = category.last_post_display_name | default(value=category.last_post_username) %}
+              by <a class="user-link" href="/users/{{ category.last_post_username | urlencode }}" {% if category.last_post_color %} style="color: {{ category.last_post_color }}"{% endif %}>{{ last_post_name }}</a> at {{ category.last_post_at }}
+            </div>
+          {% else %}
+          
+            <span class="categories-empty">No posts yet</span>
+          {% endif %}
+        </td>
+        <td class="categories-replies">
+          {{ category.thread_count }}
+        </td>
+        {% if is_admin %}
+          <td class="categories-add">
+            <a href="/admin/categoris/{{ category.id }}/edit">
+              <img src="/static/icons/edit.png">
+            </a>
+
+            <form method="post"
+                  action="/admin/categories/{{ category.id }}/delete"
+                  onsubmit="return confirm('Delete {{ category.name }}? This will remove all threads inside it.')">
+
+              <button type="submit">
+                <img src="/static/icons/delete.png">
+              </button>
+            </form>
+          </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>No categories yet.</p>
+{% endif %}
+
+{% include "partials/navbar_main.html" %}
+
+{% endblock %}

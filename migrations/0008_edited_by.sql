@@ -1,0 +1,1 @@
+ALTER TABLE posts ADD COLUMN edited_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL;

@@ -1,0 +1,36 @@
+{% if total_pages > 1 %}
+  <div class="pagination">
+    <ul>
+      <li>
+        {% set reply_max = replies_per_page + offset %}
+        {% if reply_max > reply_count %}
+          {% set reply_max = reply_count %}
+        {% endif %}
+        <span class="pagination-info">Showing {{ offset + 1 }}-{{ reply_max }} of {{ reply_count }} replies</span>
+      </li>
+    </ul>
+    <ul class="right">
+      {% if current_page > 1 %}
+        <li>
+          <a href="/categories/{{ category.slug }}/posts/{{ post.id }}/{{ current_page - 1 }}">&#8249; Prev</a>
+        </li>
+      {% endif %}
+      {% for pn in pages %}
+        {% if pn == current_page %}
+          <li>
+            <span>{{ pn }}</span>
+          </li>
+        {% else %}
+          <li>
+            <a href="/categories/{{ category.slug }}/posts/{{ post.id }}/{{ pn }}">{{ pn }}</a>
+          </li>
+        {% endif %}
+      {% endfor %}
+      {% if current_page < total_pages %}
+        <li>
+          <a href="/categories/{{ category.slug }}/posts/{{ post.id }}/{{ current_page + 1 }}">Next &#8250;</a>
+        </li>
+      {% endif %}
+    </ul>
+  </div>
+{% endif %}

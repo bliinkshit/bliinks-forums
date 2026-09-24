@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}New thread in {{ category.name }}{% endblock %}
+{% block content %}
+
+<div class="nav-secondary">
+  <a href="/categories/{{ category.slug }}">&#8592; Back to {{ category.name }}</a>
+</div>
+
+<table class="table categories">
+  <thead>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="46px" height="46px" class="table-icon" rowspan="2">
+        <img src="/static/icons/folder.png" width="32px" height="32px">
+      </td>
+      <th>
+        {{ category.name }}
+      </th>
+    </tr>
+    <tr>
+      <td {% if is_admin %}{% else %}colspan="2"{% endif %}>
+        {% if category.description %}{{ category.description }}{% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="table reply">
+  <tbody>
+    <tr>
+      <td class="reply-title" height="25px">
+        New thread
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <form method="post" action="/categories/{{ category.slug }}/posts">
+          <div class="new-thread">
+            <div class="new-thread-title">
+              <input type="text" id="title" name="title" required>
+            </div>
+            <div class="new-thread-body">
+              {% set editor_name = "body" %}
+
+              {% include "partials/editor.html" %}
+            </div>
+            <div class="new-thread-buttons">
+              <button type="submit">Post thread</button>
+              <a href="/categories/{{ category.slug }}">Cancel</a>
+            </div>
+          </div>
+        </form>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+{% endblock %}

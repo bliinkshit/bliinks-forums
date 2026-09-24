@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}Forum{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="/static/style.css?v=0.0.22">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+
+  <script>
+    const html = document.documentElement;
+
+    function setTheme(theme) {
+      if (theme === 'dark' || theme === 'light') {
+        html.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+      } else {
+        // 'auto' or system preference
+        html.removeAttribute('data-theme');
+        localStorage.removeItem('theme');
+      }
+    }
+
+    function setFont(font) {
+      if (font === 'alt' || font === 'default') {
+        html.setAttribute('data-font', font);
+        localStorage.setItem('font', font);
+      } else {
+        html.removeAttribute('data-font');
+        localStorage.removeItem('font');
+      }
+    }
+
+    // Listen for system changes
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+      if (!localStorage.getItem('theme')) {
+        setTheme(e.matches ? 'dark' : 'light');
+      }
+    });
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem('theme');
+      
+      if (savedTheme) {
+        setTheme(savedTheme);
+      } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        setTheme('dark');
+      } else {
+        setTheme('light');
+      }
+    }
+
+    function initFont() {
+      const savedFont = localStorage.getItem('font');
+      
+      if (savedFont) {
+        setFont(savedFont);
+      } else {
+        setFont('default');
+      }
+    }
+
+    initTheme();
+    initFont();
+  </script>
+</head>
+<body>
+  {% include "partials/banner.html" %}
+  {% include "partials/navbar.html" %}
+  <div class="container">
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <footer>
+    <div class="container">
+      <div class="footer-inner">
+        the page has {{ gen_phrase }} in {{ gen_time_secs }}s
+      </div>
+    </div>
+  </footer>
+  <script>
+    //spoiler tags
+    (function() {
+      function hasClass(el, cls) {
+        return (' ' + el.className + ' ').indexOf(' ' + cls + ' ') > -1;
+      }
+
+      function addClass(el, cls) {
+        if (!hasClass(el, cls)) {
+          el.className += ' ' + cls;
+        }
+      }
+
+      function initSpoilers() {
+        var spans = document.getElementsByTagName('span');
+
+        for (var i = 0; i < spans.length; i++) {
+          if (hasClass(spans[i], 'spoiler')) {
+            spans[i].onclick = function() {
+              addClass(this, 'spoiler-open');
+            }
+          }
+        }
+      }
+
+      if (window.onload) {
+        var old = window.onload;
+        window.onload = function() {
+          old();
+          initSpoilers();
+        }
+      }
+      else {
+        window.onload = initSpoilers;
+      }
+    })();
+  </script>
+</body>
+</html>

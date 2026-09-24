@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+
+<table class="table reply">
+  <tbody>
+    <tr>
+      <td width="46px" height="46px" class="table-icon" rowspan="2">
+        <img src="/static/icons/cog.png" width="32px" height="32px">
+      </td>
+      <td class="reply-title" height="25px" colspan="2">
+        Settings
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <div style="padding: 5px;">Change your account settings here.</div>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+
+
+<table class="table reply">
+  <tbody>
+    <tr>
+      <td class="reply-title" height="25px">
+        Signature
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <form method="post" action="/settings/signature">
+          {% set editor_name = "signature" %}
+          {% if current_user.signature %}
+            {% set editor_value = current_user.signature %}
+          {% else %}
+            {% set editor_value = "signature" %}
+          {% endif %}
+
+          {% include "partials/editor.html" %}
+          <div class="reply-submit">
+            <button class="button" type="submit">Set signature</button>
+          </div>
+        </form>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+{% endblock %}

@@ -1,0 +1,26 @@
+<div class="navbar-alt">
+  <ul>
+    {% if parent %}
+      <li><a class="nav-s-left" href="/categories/{{ parent.slug }}">Back to {{ parent.name }}</a></li>
+    {% else %}
+      <li><a class="nav-s-left" href="/">Back to categories</a></li>
+    {% endif %}
+  </ul>
+  <ul class="right">
+    {% if can_post %}
+      <li><a class="nav-s-right" href="/categories/{{ category.slug }}/new">New thread</a></li>
+    {% endif %}
+    {% if is_admin %}
+      {% if category and not parent %}
+        <li><a class="nav-s-right" href="/admin/categories/new/{{ category.id }}">New category</a></li>
+      {% elif not parent and not category %}
+        <li><a class="nav-s-right" href="/admin/categories/new">New category</a></li>
+      {% endif %}
+      <li>
+        <form class="nav-s-right" method="post" action="/admin/categories/{{ category.id }}/toggle-readonly">
+          <a onclick="this.closest('form').submit();return false;">{% if is_readonly %}Unlock category{% else %}Lock category{% endif %}</a>
+        </form>
+      </li>
+    {% endif %}
+  </ul>
+</div>

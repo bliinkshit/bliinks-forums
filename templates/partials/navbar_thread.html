@@ -1,0 +1,19 @@
+<div class="navbar-alt">
+  <ul>
+    <li><a href="/categories/{{ category.slug }}">Back to {{ category.name }}</a></li>
+  </ul>
+  <ul class="right">
+    {% if is_admin %}
+      <li>
+        <form method="post" action="/admin/posts/{{ post.id }}/toggle-lock">
+          <a onclick="this.closest('form').submit();return false;">{% if post.is_locked %}Unlock thread{% else %}Lock thread{% endif %}</a>
+        </form>
+      </li>
+      <li>
+        <form method="post" action="/admin/posts/{{ post.id }}/toggle-pin">
+          <a onclick="this.closest('form').submit();return false;">{% if post.is_pinned %}Unpin thread{% else %}Pin thread{% endif %}</a>
+        </form>
+      </li>
+    {% endif %}
+  </ul>
+</div>

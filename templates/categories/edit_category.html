@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Edit Category{% endblock %}
+{% block content %}
+
+<table class="table categories">
+  <thead>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="46px" height="46px" class="table-icon" rowspan="2">
+        <img src="/static/icons/folder.png" width="32px" height="32px">
+      </td>
+      <th>
+        Edit Category
+      </th>
+    </tr>
+    <tr>
+      <td>
+        Editing {{ category.name }}
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="table categories">
+  <thead>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <form method="post" action="/admin/categories/{{ category.id }}/edit">
+          <table class="table">
+            <thead>
+            </thead>
+            <tbody>
+              <tr>
+                <td width="300px">
+                  <label for="name">Name:</label>
+                </td>
+                <td>
+                  <input type="text" id="name" name="name" value="{{ category.name }}" required>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <label for="slug">Slug (URL identifier, e.g. "general"):</label>
+                </td>
+                <td>
+                  <input type="text" id="slug" name="slug" value="{{ category.slug }}" required pattern="[a-z0-9\-]+"
+                   title="Lowercase letters, numbers and hyphens only">
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <label for="description">Description:</label>
+                </td>
+                <td>
+                  <textarea id="description" name="description">{{ category.description }}</textarea>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <label for="position">Position (display order):</label>
+                </td>
+                <td>
+                  <input type="number" id="position" name="position" value="{{ category.position }}" required>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <label for="parent_id">Parent category:</label>
+                </td>
+                <td>
+                  <select id="parent_id" name="parent_id">
+                    <option value="">None</option>
+                    {% for cat in categories %}
+                      {% if cat.id != category.id %}
+                        <option value="{{ cat.id }}"
+                          {% if category.parent_id == cat.id %}selected{% endif %}>
+                          {{ cat.name }}
+                        </option>
+                      {% endif %}
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <button type="submit">Save changes</button>
+                </td>
+                <td>
+                  <a href="/">Cancel</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </form>
+      </td>
+    </tr>
+  </tbody>
+</table>
+{% endblock %}

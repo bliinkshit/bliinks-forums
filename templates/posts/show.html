@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+
+{% macro quoted_block(username, body, deleted) %}
+  <table class="table quote">
+    <thead>
+      <tr>
+        <th class="quote-author">
+          {% if deleted %}
+            [deleted]
+          {% else %}
+            {{ username }} wrote:
+          {% endif %}
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="quote-body">
+          {% if deleted %}
+            [deleted]
+          {% else %}
+            {{ body | bbcode | emojis | safe }}
+          {% endif %}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+{% endmacro %}
+
+{% block title %}{{ post.title | safe }}{% endblock %}
+{% block content %}
+
+{% include "partials/navbar_thread.html" %}
+
+<table class="table post" id="post-{{ post.id }}">
+  <tbody>
+    <tr>
+      <td rowspan="3" width="150px" class="post-author">
+       {% set author_name = post.author_display_name | default(value=post.author_username) %}
+
+<div class="post-username" {% if post.author_color %} style="color: {{ post.author_color }}"{% endif %}>
+  {% if post.author_role == 2 %}<img class="post-role" src="/static/icons/star.png" alt="role">{% endif %}
+  <a href="/users/{{ post.author_username | urlencode }}">{{ author_name }}</a>
+</div>
+
+<div class="post-handle">
+  @{{ post.author_username }}
+</div>
+
+<div class="post-author-title">
+  {{ post.author_title.name }}
+</div>
+
+{% if post.author_picture %}
+  <img class="post-avatar" src="{{ post.author_picture }}" alt="{{ author_name }}">
+{% else %}
+  <img class="post-avatar" src="/static/default.jpg" alt="{{ author_name }}">
+{% endif %}
+        <div class="post-meta">
+          <span class="post-meta-title">Posts:</span>
+          <span class="post-meta-content">{{ post.author_total }}</span>
+        </div>
+        <div class="post-meta">
+          <span class="post-meta-title">Joined:</span>
+          <span class="post-meta-content">{{ post.author_joined | date(format="%b %Y") }}</span>
+        </div>
+      </td>
+      <td height="25px" class="post-title">
+        {% if post.deleted_at %}
+          [deleted]
+        {% else %}
+          {% if post.is_pinned %}[Pinned] {% endif %}
+          {% if post.is_locked %}
+            <span class="lock-badge" title="This thread is locked">[Read-only]</span>
+          {% endif %}
+          {{ post.title | safe }}
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td height="25px" class="post-date">
+        Date Posted: {{ post.created_at }}
+        {% if post.edited_by_username %}
+          <span class="post-edited" title="Last edited {{ post.updated_at }}">
+            (edited by {{ post.edited_by_username }} at {{ post.updated_at }})
+          </span>
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td class="post-content">
+        {% if post.deleted_at %}
+          [deleted]
+        {% else %}
+          <div id="post-{{ post.id }}-view">
+            {% if post.quoted_post_id %}
+              {{ self::quoted_block(username=post.quoted_author_username, body=post.quoted_body, deleted=post.quoted_deleted_at) }}
+            {% endif %}
+            {{ post.body | bbcode | emojis | safe }}
+            {% if post.author_signature %}
+              <div class="signature">
+                <hr>
+                {{ post.author_signature | bbcode | emojis | safe }}
+              </div>
+            {% endif %}
+          </div>
+
+          {% if can_edit_post %}
+          <div id="post-{{ post.id }}-edit" style="display:none">
+            <form method="post" action="/categories/{{ category.slug }}/posts/{{ post.id }}/edit">
+
+              {% if not post.parent_id %}
+                <div class="edit-field">
+                  <label>Title</label>
+                  <input type="text" name="title" value="{{ post.title | safe }}" required class="edit-input">
+                </div>
+              {% endif %}
+
+              {% set editor_id = "edit-op" %}
+              {% set editor_name = "body" %}
+              {% set editor_value = post.body %}
+              {% include "partials/editor.html" %}
+
+              {% if is_admin and all_categories %}
+                <div class="edit-field">
+                  <label>Move to category</label>
+                  <select name="category_id" class="edit-select">
+                    {% for cat in all_categories %}
+                      <option value="{{ cat.id }}" {% if cat.id == category.id %}selected{% endif %}>
+                        {{ cat.name }}
+                      </option>
+                    {% endfor %}
+                  </select>
+                </div>
+              {% endif %}
+
+              <div class="edit-actions">
+                <button type="submit" class="button">Save</button>
+                <button type="button" class="button"
+                        onclick="toggleEdit('{{ post.id }}', false)">Cancel</button>
+              </div>
+            </form>
+          </div>
+          {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" class="post-options" height="23px">
+        <strong>Options:</strong>
+        {% if post.deleted_at %}
+          Already deleted.
+        {% else %}
+          {% if can_reply or is_admin %}
+            <button class="button" type="button"
+                    onclick="setQuote('{{ post.id }}', '{{ post.author_username | escape }}')">Quote reply</button>
+          {% endif %}
+          {% if can_edit_post %}
+            <button class="button" type="button"
+                    onclick="toggleEdit('{{ post.id }}', true)">Edit post</button>
+          {% endif %}
+          {% if is_admin %}
+            <form method="post" action="/admin/posts/{{ post.id }}/delete" style="display:inline"
+                  onsubmit="return confirm('Remove this post?')">
+              <button class="button" type="submit">Delete post</button>
+            </form>
+          {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+
+{% include "partials/pagination_thread.html" %}
+
+{% if replies %}
+  {% for reply in replies %}
+    {% set can_edit_reply = is_admin or (current_user and current_user.id == reply.author_id) %}
+    <table class="table post" id="post-{{ reply.id }}">
+      <tbody>
+        <tr>
+          <td rowspan="3" width="150px" class="post-author">
+ {% set author_name = reply.author_display_name | default(value=reply.author_username) %}
+
+<div class="post-username" {% if reply.author_color %} style="color: {{ reply.author_color }}"{% endif %}>
+  {% if reply.author_role == 2 %}<img class="post-role" src="/static/icons/star.png" alt="role">{% endif %}
+  <a href="/users/{{ reply.author_username | urlencode }}">{{ author_name }}</a>
+</div>
+
+<div class="post-handle">
+  @{{ reply.author_username }}
+</div>
+
+<div class="post-author-title">
+  {{ reply.author_title.name }}
+</div>
+
+{% if reply.author_picture %}
+  <img class="post-avatar" src="{{ reply.author_picture }}" alt="{{ author_name }}">
+{% else %}
+  <img class="post-avatar" src="/static/default.jpg" alt="{{ author_name }}">
+{% endif %}
+            <div class="post-meta">
+              <span class="post-meta-title">Posts:</span>
+              <span class="post-meta-content">{{ reply.author_total }}</span>
+            </div>
+            <div class="post-meta">
+              <span class="post-meta-title">Joined:</span>
+              <span class="post-meta-content">{{ reply.author_joined | date(format="%b %Y") }}</span>
+            </div>
+          </td>
+          <td height="25px" class="post-title">
+            <span>RE: </span>
+            {% if post.deleted_at %}
+              <span>[deleted]</span>
+            {% else %}
+              <span>{{ post.title | safe }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td height="25px" class="post-date">
+            Date Posted: {{ reply.created_at }}
+            {% if reply.edited_by_username %}
+              <span class="post-edited" title="Last edited {{ reply.updated_at }}">
+                (edited by {{ reply.edited_by_username }} at {{ reply.updated_at }})
+              </span>
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td class="post-content">
+            {% if reply.deleted_at %}
+              [deleted]
+            {% else %}
+              <div id="post-{{ reply.id }}-view">
+                {% if reply.quoted_post_id %}
+                  {{ self::quoted_block(username=reply.quoted_author_username, body=reply.quoted_body, deleted=reply.quoted_deleted_at) }}
+                {% endif %}
+                {{ reply.body | bbcode | emojis | safe }}
+                <div class="signature">
+                  {% if reply.author_signature %}
+                    <hr>
+                    {{ reply.author_signature | bbcode | emojis | safe }}
+                  </div>
+                {% endif %}
+              </div>
+
+              {% if can_edit_reply %}
+              <div id="post-{{ reply.id }}-edit" style="display:none">
+                <form method="post" action="/categories/{{ category.slug }}/posts/{{ reply.id }}/edit">
+                  {% set editor_id = "edit-reply-" ~ reply.id %}
+                  {% set editor_name = "body" %}
+                  {% set editor_value = reply.body %}
+                  {% include "partials/editor.html" %}
+                  <div class="edit-actions">
+                    <button type="submit" class="button">Save</button>
+                    <button type="button" class="button"
+                            onclick="toggleEdit('{{ reply.id }}', false)">Cancel</button>
+                  </div>
+                </form>
+              </div>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" class="post-options" height="23px">
+            <strong>Options:</strong>
+            {% if reply.deleted_at %}
+              Already deleted.
+            {% else %}
+              {% if can_reply or is_admin %}
+                <button class="button" type="button"
+                        onclick="setQuote('{{ reply.id }}', '{{ reply.author_username | escape }}')">Quote reply</button>
+              {% endif %}
+              {% if can_edit_reply %}
+                <button class="button" type="button"
+                        onclick="toggleEdit('{{ reply.id }}', true)">Edit reply</button>
+              {% endif %}
+              {% if is_admin %}
+                <form method="post" action="/admin/posts/{{ reply.id }}/delete" style="display:inline"
+                      onsubmit="return confirm('Remove this reply?')">
+                  <button class="button" type="submit">Delete reply</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  {% endfor %}
+{% endif %}
+
+{% include "partials/pagination_thread.html" %}
+
+<table class="table reply">
+  <tbody>
+    {% if can_reply or is_admin %}
+      <tr>
+        <td class="reply-title" height="25px">
+          <span>Reply to: </span>
+          {% if post.deleted_at %}
+            <span>[deleted]</span>
+          {% else %}
+            <span>{{ post.title | safe }}</span>
+          {% endif %}
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <form method="post" action="/categories/{{ category.slug }}/posts/{{ post.id }}/replies">
+            <div id="quote-preview" style="display:none" class="quoted-post quote-preview">
+              <span id="quote-preview-label"></span>
+              <button type="button" class="button" onclick="clearQuote()">&#10005;</button>
+            </div>
+            <input type="hidden" name="quoted_post_id" id="reply-quoted-post-id">
+            {% set editor_id = "reply-new" %}
+            {% set editor_name = "body" %}
+            {% set editor_value = "" %}
+            {% include "partials/editor.html" %}
+            <div class="reply-submit">
+              <button class="button" type="submit">Post reply</button>
+            </div>
+          </form>
+        </td>
+      </tr>
+    {% elif post.is_locked %}
+      <tr>
+        <td class="locked-notice">
+          This thread is locked. No new replies can be posted.
+        </td>
+      </tr>
+    {% else %}
+      <tr>
+        <td>
+          <a href="/login">Login to reply</a>
+        </td>
+      </tr>
+    {% endif %}
+  </tbody>
+</table>
+
+{% include "partials/navbar_thread.html" %}
+
+<script>
+  function toggleEdit(postId, show) {
+    var view = document.getElementById('post-' + postId + '-view');
+    var edit = document.getElementById('post-' + postId + '-edit');
+    if (!view || !edit) return;
+    view.style.display = show ? 'none' : '';
+    edit.style.display = show ? ''     : 'none';
+  }
+
+  function setQuote(postId, username) {
+    document.getElementById('reply-quoted-post-id').value = postId;
+    document.getElementById('quote-preview-label').textContent = 'Quoting ' + username;
+    document.getElementById('quote-preview').style.display = '';
+    document.getElementById('reply-new').focus();
+    document.getElementById('reply-new').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function clearQuote() {
+    document.getElementById('reply-quoted-post-id').value = '';
+    document.getElementById('quote-preview').style.display = 'none';
+    document.getElementById('quote-preview-label').textContent = '';
+  }
+</script>
+
+{% endblock %}

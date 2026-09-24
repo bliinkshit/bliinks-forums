@@ -1,0 +1,72 @@
+{# templates/notifications/index.html #}
+{% extends "base.html" %}
+
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+
+<table class="table reply">
+  <tbody>
+    <tr>
+      <td width="46px" height="46px" class="table-icon" rowspan="2">
+        <img src="/static/icons/bell.png" width="32px" height="32px">
+      </td>
+      <td class="reply-title" height="25px" colspan="2">
+        Notifications
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <div style="padding: 5px;">Check recent activity here</div>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+
+<table class="table reply">
+  <tbody>
+    {% if notifications | length == 0 %}
+      <tr>
+        <td>
+          <div style="padding: 5px;">Check recent activity here</div>
+        </td>
+      </tr>
+    {% else %}
+      {% for n in notifications %}
+        <tr>
+          <td class="notification-read">{% if n.read_at %}✓{% else %}!{% endif %}</td>
+
+          <td class="notification-body">
+            <span class="notification-actors">
+              {% if n.actors | length == 1 %}
+                <strong>{{ n.actors[0].actor_username }}</strong>
+              {% elif n.actors | length == 2 %}
+                <strong>{{ n.actors[0].actor_username }}</strong> and
+                <strong>{{ n.actors[1].actor_username }}</strong>
+              {% else %}
+                <strong>{{ n.actors | last | get(key="actor_username") }}</strong>
+                and {{ n.actors | length - 1 }} others
+              {% endif %}
+            </span>
+
+            {% if n.event_type == "QuoteMention" %}
+              quoted you in
+            {% else %}
+              replied to your thread
+            {% endif %}
+
+            <a href="/categories/{{ n.category_slug }}/posts/{{ n.thread_id }}">
+              <strong>{{ n.thread_title }}</strong>
+            </a>
+          </td>
+          <td class="notification-meta">
+            <time>{{ n.updated_at }}</time>
+          </td>
+        </tr>
+      {% endfor %}
+    {% endif %}
+  </tbody>
+</table>
+
+{% endblock %}

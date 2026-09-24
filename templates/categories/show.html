@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}{{ category.name }}{% endblock %}
+{% block content %}
+
+{% include "partials/navbar_categories.html" %}
+
+<table class="table categories">
+  <thead>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="46px" height="46px" class="table-icon" rowspan="2">
+        <img src="/static/icons/folder.png" width="32px" height="32px">
+      </td>
+      <th>
+        {{ category.name }}
+        {% if not can_post and not is_admin %}
+          <span class="lock-badge" title="This category is read-only">Read-only</span>
+        {% endif %}
+      </th>
+    </tr>
+    <tr>
+      <td {% if is_admin %}{% else %}colspan="2"{% endif %}>
+        {% if category.description %}{{ category.description }}{% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+{% if subcategories %}
+  <table class="table categories">
+    <thead>
+      <tr>
+        <th></th>
+        <th>Subforum</th>
+        <th width="230px">Last Post</th>
+        <th width="70px">Posts</th>
+        {% if is_admin %}<th width="50px"></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      
+    {% for sub in subcategories %}
+      <tr>
+        <td width="46px" height="46px" class="table-icon">
+          <img src="/static/icons/folder.png" width="32px" height="32px">
+        </td>
+        <td class="categories-title">
+          <a href="/categories/{{ sub.slug }}" class="categories-name">
+            {{ sub.name }}
+          </a>
+          {% if sub.description %}
+            <div class="categories-description">{{ sub.description }}</div>
+          {% endif %}
+        </td>
+<td class="categories-lastpost">
+  {% if sub.last_thread_id %}
+    <a class="categories-username" href="/categories/{{ sub.slug }}/posts/{{ sub.last_thread_id }}">
+      {{ sub.last_thread_title | safe }}
+    </a>
+    <div class="categories-date">
+      {% set last_post_name = sub.last_post_display_name | default(value=sub.last_post_username) %}
+      by <a class="user-link" href="/users/{{ sub.last_post_username | urlencode }}" {% if sub.last_post_color %} style="color: {{ sub.last_post_color }}"{% endif %}>{{ last_post_name }}</a> at {{ sub.last_post_at }}
+    </div>
+  {% else %}
+    <span class="categories-empty">No posts yet</span>
+  {% endif %}
+</td>
+        <td class="categories-replies">{{ sub.thread_count }}</td>
+        {% if is_admin %}
+          <td class="categories-add">
+            <a href="/admin/categories/{{ sub.id }}/edit">
+              <img src="/static/icons/edit.png">
+            </a>
+
+            <form method="post"
+                  action="/admin/categories/{{ sub.id }}/delete"
+                  onsubmit="return confirm('Delete {{ sub.name }}? This will remove all threads inside it.')">
+
+              <button type="submit">
+                <img src="/static/icons/delete.png">
+              </button>
+            </form>
+          </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+
+{% if threads %}
+  <table class="table categories">
+    <thead>
+      <tr>
+        <th></th>
+        <th>Title</th>
+        <th width="230px">Last Reply</th>
+        <th width="70px">Replies</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for thread in threads %}
+      <tr {% if thread.is_pinned %}class="thread-pinned"{% endif %}>
+        <td width="46px" height="46px" class="table-icon">
+          {% if thread.is_pinned %}
+            <img src="/static/icons/pin.png" width="32px" height="32px">
+          {% elif thread.is_locked %}
+            <img src="/static/icons/lock.png" width="32px" height="32px">
+          {% else %}
+            <img src="/static/icons/document.png" width="32px" height="32px">
+          {% endif %}
+        </td>
+        <td class="categories-title">
+          <div class="categories-title-text">
+            {% if thread.deleted_at %}
+              <a href="/categories/{{ category.slug }}/posts/{{ thread.id }}">[deleted]</a>
+            {% else %}
+              <a href="/categories/{{ category.slug }}/posts/{{ thread.id }}">
+                {{ thread.title | safe }}
+              </a>
+            {% endif %}
+          </div>
+          <div class="categories-title-author">
+            by <a class="user-link" href="/users/{{ thread.author_username | urlencode}}" {% if thread.author_color %} style="color: {{ thread.author_color }}"{% endif %}>{{ thread.author_username }}</a> <span>{{ thread.created_at }}</span>
+          </div>
+        </td>
+        <td class="categories-lastpost">
+  {% set last_post_name = thread.last_post_display_name | default(value=thread.last_post_username) %}
+  <div class="categories-username">
+    <a class="user-link" href="/users/{{ thread.last_post_username | urlencode }}" {% if thread.last_post_color %} style="color: {{ thread.last_post_color }}"{% endif %}>{{ last_post_name }}</a>
+  </div>
+  <div class="categories-date">{{ thread.last_post_at }}</div>
+</td>
+        <td class="categories-replies">{{ thread.reply_count }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>No threads yet.
+    {% if can_post %}
+      <a href="/categories/{{ category.slug }}/new">Start one!</a>
+    {% endif %}
+  </p>
+{% endif %}
+
+{% include "partials/navbar_categories.html" %}
+
+{% endblock %}

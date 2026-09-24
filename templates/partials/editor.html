@@ -1,0 +1,126 @@
+<div class="editor">
+  <div class="editor-buttons">
+    <button class="button" id="btn-bd-{{ editor_id | default(value='editor') }}"><img src="/static/icons/bold.png"></button><button
+    class="button" id="btn-ul-{{ editor_id | default(value='editor') }}"><img alt="underline" src="/static/icons/underline.png"></button><button
+    class="button" id="btn-it-{{ editor_id | default(value='editor') }}"><img alt="italic" src="/static/icons/italic.png"></button><button
+    class="button" id="btn-st-{{ editor_id | default(value='editor') }}"><img alt="strikethrough" src="/static/icons/strikethrough.png"></button><button
+    class="button" id="btn-sz-{{ editor_id | default(value='editor') }}"><img alt="size" src="/static/icons/size.png"></button><button
+    class="button" id="btn-cl-{{ editor_id | default(value='editor') }}"><img alt="color" src="/static/icons/color.png"></button><button
+    class="button" id="btn-url-{{ editor_id | default(value='editor') }}"><img alt="link" src="/static/icons/link.png"></button><button
+    class="button" id="btn-img-{{ editor_id | default(value='editor') }}"><img alt="image" src="/static/icons/image.png"></button><button
+    class="button" id="btn-br-{{ editor_id | default(value='editor') }}"><img alt="break" src="/static/icons/break.png"></button><button
+    class="button" id="btn-sp-{{ editor_id | default(value='editor') }}"><img alt="spoiler" src="/static/icons/spoiler.png"></button><button
+    class="button" id="btn-em-{{ editor_id | default(value='editor') }}" type="button"><img alt="emoticon" src="/static/icons/emoticon.png"></button>
+  </div>
+
+  <div class="emoji-picker" id="epicker-{{ editor_id | default(value='editor') }}" style="display: none;"></div>
+
+  <input type="color" id="cpicker-{{ editor_id | default(value='editor') }}" style="display:none; position:absolute;">
+
+  <textarea class="editor-textarea" id="{{ editor_id | default(value='editor') }}" name="{{ editor_name }}" rows="5" cols="60" required>{% if editor_value %}{{ editor_value }}{% endif %}</textarea>
+</div>
+
+<script>
+  (function(){
+    var uid = "{{ editor_id | default(value='editor') }}".replace("&quot;", "");
+    var editor = document.getElementById(uid);
+    if (!editor) return;
+
+    function wrapSelection(tagS, tagE) {
+      var start = editor.selectionStart;
+      var end   = editor.selectionEnd;
+      var sel   = editor.value.substring(start, end);
+      var wrapped = '[' + tagS + ']' + sel;
+      if (tagE && tagE != "") {
+        wrapped += '[/' + tagE + ']';
+      }
+      editor.value = editor.value.substring(0, start) + wrapped + editor.value.substring(end);
+      editor.focus();
+      editor.selectionStart = start;
+      editor.selectionEnd   = start + wrapped.length;
+    }
+
+    function bindButton(id, openTag, closeTag) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.onclick = function(e) {
+        e = e || window.event;
+        if (e.preventDefault) { e.preventDefault(); } else { e.returnValue = false; }
+        wrapSelection(openTag, closeTag);
+      };
+    }
+
+    function bindEmojiClicks(container) {
+      var btns = container.getElementsByTagName('button');
+      for (var i = 0; i < btns.length; i++) {
+        (function(btn) {
+          btn.onclick = function(e) {
+            e = e || window.event;
+            if (e.preventDefault) { e.preventDefault(); } else { e.returnValue = false; }
+            var shortcode = ':' + btn.getAttribute('data-name') + ':';
+            var pos = editor.selectionStart;
+            editor.value = editor.value.substring(0, pos) + shortcode + editor.value.substring(pos);
+            editor.focus();
+            editor.selectionStart = editor.selectionEnd = pos + shortcode.length;
+            container.style.display = 'none';
+          };
+        })(btns[i]);
+      }
+    }
+
+    function initEditor() {
+      bindButton('btn-bd-' + uid, 'b', 'b');
+      bindButton('btn-ul-' + uid, 'u', 'u');
+      bindButton('btn-it-' + uid, 'i', 'i');
+      bindButton('btn-st-' + uid, 's', 's');
+      bindButton('btn-sz-' + uid, 'size=20', 'size');
+      bindButton('btn-url-' + uid, 'url=link', 'url');
+      bindButton('btn-img-' + uid, 'img=link', 'img');
+      bindButton('btn-br-' + uid, 'br/', '');
+      bindButton('btn-sp-' + uid, 'spoiler', 'spoiler');
+
+      var picker = document.getElementById('epicker-' + uid);
+      var emojiBtn = document.getElementById('btn-em-' + uid);
+
+      if (!picker || !emojiBtn) return;
+
+      var loaded = false;
+
+      emojiBtn.onclick = function(e) {
+        e = e || window.event;
+        if (e.preventDefault) { e.preventDefault(); } else { e.returnValue = false; }
+
+        if (!loaded) {
+          var xhr = new XMLHttpRequest();
+          xhr.onreadystatechange = function () {
+            if (xhr.readyState === 4 && xhr.status === 200) {
+              picker.innerHTML = xhr.responseText;
+              bindEmojiClicks(picker);
+              loaded = true;
+              picker.style.display = 'block';
+            }
+          };
+          xhr.open("GET", "/emojis", true);
+          xhr.send();
+        } else {
+          picker.style.display = picker.style.display === 'block' ? 'none' : 'block';
+        }
+
+        e.stopPropagation ? e.stopPropagation() : (e.cancelBubble = true);
+      };
+
+      document.onclick = (function(prev) {
+        return function(e) {
+          e = e || window.event;
+          var target = e.target || e.srcElement;
+          if (picker.style.display === 'block' && !picker.contains(target) && target !== emojiBtn) {
+            picker.style.display = 'none';
+          }
+          if (prev) prev(e);
+        };
+      })(document.onclick);
+    }
+
+    initEditor();
+  })();
+</script>

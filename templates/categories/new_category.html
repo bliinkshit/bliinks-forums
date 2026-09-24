@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}New Category{% endblock %}
+{% block content %}
+
+<table class="table categories">
+  <thead>
+  </thead>
+  <tbody>
+    <tr>
+      <td width="46px" height="46px" class="table-icon" rowspan="2">
+        <img src="/static/icons/folder.png" width="32px" height="32px">
+      </td>
+      <th>
+        New Category
+      </th>
+    </tr>
+    <tr>
+      <td>
+        Create a new category{% if category %} under {{ category.name }}{% endif %}
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<table class="table categories">
+  <thead>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <form method="post" action="/admin/categories">
+          <table class="table">
+            <thead>
+            </thead>
+            <tbody>
+              <tr>
+                <td width="300px">
+                  <label for="name">Name:</label>
+                </td>
+                <td>
+                  <input type="text" id="name" name="name" required>
+                </td>
+              <tr>
+              </tr>
+                <td>
+                  <label for="slug">Slug (URL identifier, e.g. "general"):</label>
+                </td>
+                <td>
+                  <input type="text" id="slug" name="slug" required pattern="[a-z0-9\-]+"
+                   title="Lowercase letters, numbers and hyphens only">
+                </td>
+              </tr>
+              </tr>
+                <td>
+                  <label for="description">Description:</label>
+                </td>
+                <td>
+                  <textarea id="description" name="description"></textarea>
+                </td>
+              </tr>
+              </tr>
+                <td>
+                  <label for="position">Position (display order):</label>
+                </td>
+                <td>
+                  <input type="number" id="position" name="position" value="0" required>
+                </td>
+              </tr>
+              </tr>
+                <td>
+                  <label for="parent_id">Parent category:</label>
+                </td>
+                <td>
+                  {% if category %}
+                    <input type="number" id="parent_id" name="parent_id" value="{{ category.id }}" style="display:none;">
+                    <span>{{ category.name }}</span>
+                  {% else %}
+                    <select id="parent_id" name="parent_id">
+                      <option value="">None</option>
+                      {% for category in categories %}
+                      <option value="{{ category.id }}">{{ category.name }}</option>
+                      {% endfor %}
+                    </select>
+                  {% endif %}
+                </td>
+              </tr>
+              </tr>
+                <td>
+                  <button type="submit">Create category</button>
+                </td>
+                <td>
+                  <a href="/">Cancel</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </form>
+      </td>
+    </tr>
+  </tbody>
+</table>
+{% endblock %}

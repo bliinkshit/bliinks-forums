@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ profile_user.display_name | default(value=profile_user.username) }}{% endblock %}
+{% block content %}
+{% set profile_name = profile_user.display_name | default(value=profile_user.username) %}
+
+{% if current_user and profile_user.username == current_user.username %}
+  {% include "partials/navbar_users.html" %}
+{% endif %}
+
+<table class="table post">
+  <tbody>
+    <tr>
+      <td rowspan="3" width="150px" class="post-author">
+{% if profile_user.picture %}
+  <img class="post-avatar" src="{{ profile_user.picture }}" alt="{{ profile_name }}">
+{% else %}
+  <img class="post-avatar" src="/static/default.jpg" alt="{{ profile_name }}">
+{% endif %}
+        <!--
+        <div class="post-meta">
+          <div class="post-meta-title">
+            <a href="#">Posts</a>
+          </div>
+          <div class="post-meta-title">
+            <a href="#">Website</a>
+          </div>
+        </div>
+        -->
+      </td>
+      <td height="25px" class="post-title">
+        <span {% if profile_user.color %} style="color: {{ profile_user.color }}"{% endif %}>
+  {% if profile_user.role_id == 2 %}<img class="post-role" src="/static/icons/star.png" alt="role">{% endif %}
+  {{ profile_name }}
+</span>
+<div class="post-handle">@{{ profile_user.username }}</div>
+      </td>
+    </tr>
+    <tr>
+      <td height="25px" class="post-date">
+        {{ profile_title.name }} | Joined: {{ profile_user.created_at | date(format="%b %Y") }} | Posts: {{ profile_user.post_count }}
+      </td>
+    </tr>
+    <tr>
+      <td class="post-content">
+        <div class="signature">
+          <hr>
+          {% if profile_user.signature %}
+            {{ profile_user.signature | bbcode | emojis | safe }}
+          {% else %}
+            <em>No signature set.</em>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+{% endblock %}
