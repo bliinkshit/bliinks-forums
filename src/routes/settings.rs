@@ -1,5 +1,5 @@
 use std::io::Cursor;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use std::sync::Arc;
 
 use axum::{
@@ -184,14 +184,22 @@ fn process_gif(data: &[u8]) -> Result<Vec<u8>, AppError> {
 }
 
 fn process_static_image(data: &[u8]) -> Result<Vec<u8>, AppError> {
-    let img = image::load_from_memory(data)
+    let reader = image::ImageReader::new(Cursor::new(data))
+        .with_guessed_format()
         .map_err(|e| AppError::BadRequest(format!("invalid image: {e}")))?;
 
-    if img.width() > MAX_SOURCE_DIM || img.height() > MAX_SOURCE_DIM {
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|e| AppError::BadRequest(format!("invalid image: {e}")))?;
+
+    if width > MAX_SOURCE_DIM || height > MAX_SOURCE_DIM {
         return Err(AppError::BadRequest(format!(
             "image dimensions too large (max {MAX_SOURCE_DIM}px)"
         )));
     }
+
+    let img = image::load_from_memory(data)
+        .map_err(|e| AppError::BadRequest(format!("invalid image: {e}")))?;
 
     let (w, h) = (img.width(), img.height());
     let side = w.min(h);
@@ -230,6 +238,14 @@ pub async fn upload_avatar_handler(
 
     if data.is_empty() {
         return Err(AppError::BadRequest("avatar field was empty".into()));
+    }
+
+    if data.len() > 8 * 1024 * 1024 {
+        return Err(AppError::BadRequest("avatar file is too large".into()));
+    }
+
+    if !crate::ratelimit::allow(&format!("avatar:{}", user.id), 5, Duration::from_secs(60)) {
+        return Err(AppError::RateLimited);
     }
 
     let (file_bytes, ext) = if is_gif(&data) {
@@ -273,6 +289,10 @@ pub async fn set_signature_handler(
 
     if signature.len() > 500 {
         return Err(AppError::BadRequest("signature too long".into()));
+    }
+
+    if !crate::ratelimit::allow(&format!("signature:{}", user.id), 10, Duration::from_secs(60)) {
+        return Err(AppError::RateLimited);
     }
 
     db::update_user_signature(

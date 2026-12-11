@@ -1,5 +1,5 @@
 // src/routes/posts.rs
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use std::sync::Arc;
 
 use axum::{
@@ -8,7 +8,6 @@ use axum::{
 };
 use serde::Deserialize;
 use tera::Context;
-use tera::escape_html;
 
 use crate::{
     auth::{MaybeUser, RequireUser},
@@ -62,6 +61,10 @@ async fn show_inner(
     let post = db::get_post(&state.pool, post_id)
         .await?
         .ok_or(AppError::NotFound)?;
+
+    if post.category_id != category.id {
+        return Err(AppError::NotFound);
+    }
 
     let post_perms = db::permissions::load_resolved(
         &state.pool,
@@ -143,11 +146,19 @@ pub async fn create_thread(
     .await?;
     permissions::require(Action::Post, &perms, Some(&user))?;
 
+    if !crate::ratelimit::allow(&format!("write:{}", user.id), 10, Duration::from_secs(60)) {
+        return Err(AppError::RateLimited);
+    }
+
+    if form.title.chars().count() > 200 || form.body.len() > 50_000 {
+        return Err(AppError::BadRequest("Post is too long.".into()));
+    }
+
     let post = db::create_thread(
         &state.pool,
         category.id,
         &user.id,
-        &escape_html(&form.title),
+        &form.title,
         &form.body,
     )
     .await?;
@@ -196,6 +207,18 @@ pub async fn create_reply(
     let parent = db::get_post(&state.pool, post_id)
         .await?
         .ok_or(AppError::NotFound)?;
+
+    if parent.category_id != category.id {
+        return Err(AppError::NotFound);
+    }
+
+    if !crate::ratelimit::allow(&format!("write:{}", user.id), 10, Duration::from_secs(60)) {
+        return Err(AppError::RateLimited);
+    }
+
+    if form.body.len() > 50_000 {
+        return Err(AppError::BadRequest("Reply is too long.".into()));
+    }
 
     if parent.is_locked && !permissions::is_admin(Some(&user)) {
         return Err(AppError::Forbidden);
@@ -296,6 +319,18 @@ pub async fn edit_post(
         return Err(AppError::Forbidden);
     }
 
+    if post.category_id != category.id {
+        return Err(AppError::NotFound);
+    }
+
+    if !crate::ratelimit::allow(&format!("write:{}", user.id), 10, Duration::from_secs(60)) {
+        return Err(AppError::RateLimited);
+    }
+
+    if form.body.len() > 50_000 {
+        return Err(AppError::BadRequest("Post is too long.".into()));
+    }
+
     let is_admin = permissions::is_admin(Some(&user));
 
     if !is_admin {
@@ -313,11 +348,13 @@ pub async fn edit_post(
         }
     }
 
-    let new_title = form
-        .title
-        .as_deref()
-        .filter(|t| !t.is_empty())
-        .map(escape_html);
+    if let Some(title) = form.title.as_deref() {
+        if title.chars().count() > 200 {
+            return Err(AppError::BadRequest("Title is too long.".into()));
+        }
+    }
+
+    let new_title = form.title.as_deref().filter(|t| !t.is_empty());
 
     db::update_post(&state.pool, post_id, new_title.as_deref(), &form.body, &user.id).await?;
 

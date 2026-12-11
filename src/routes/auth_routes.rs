@@ -9,7 +9,7 @@ use serde::Deserialize;
 use tower_sessions::Session;
 
 use crate::{
-    auth::{clear_session, set_session_user},
+    auth::{clear_session, set_session_user, ACCESS_TOKEN_KEY},
     db,
     error::AppError,
     models::user::SessionUser,
@@ -161,41 +161,31 @@ pub async fn oauth_callback(
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
+    session
+        .insert(ACCESS_TOKEN_KEY, &token_data.access_token)
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+
     tracing::info!("User '{}' logged in via OAuth", session_user.username);
     Ok(Redirect::to("/"))
 }
 
-const DEV_USER_ID:       &str = "00000000-0000-0000-0000-000000000DEV";
-const DEV_USER_USERNAME: &str = "dev_user";
-const DEV_USER_COLOR:    &str = "#ff6600";
-
-pub async fn dev_login(
+pub async fn logout(
     State(state): State<Arc<AppState>>,
     session: Session,
 ) -> Result<Redirect, AppError> {
-    let user = db::upsert_user(
-        &state.pool,
-        DEV_USER_ID,
-        DEV_USER_USERNAME,
-        Some("Dev User"),
-        None,
-        true,
-        Some(DEV_USER_COLOR),
-        "2024-01-01T00:00:00",
-    )
-    .await?;
+    if let Ok(Some(token)) = session.get::<String>(ACCESS_TOKEN_KEY).await {
+        let _ = reqwest::Client::new()
+            .post(&state.oauth_revoke_url)
+            .form(&[
+                ("token", token.as_str()),
+                ("client_id", state.oauth_client_id.as_str()),
+                ("client_secret", state.oauth_client_secret.as_str()),
+            ])
+            .send()
+            .await;
+    }
 
-    let session_user = SessionUser::from(user);
-
-    set_session_user(&session, &session_user)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    tracing::info!("Dev login as '{}'", DEV_USER_USERNAME);
-    Ok(Redirect::to("/"))
-}
-
-pub async fn logout(session: Session) -> Result<Redirect, AppError> {
     clear_session(&session)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;

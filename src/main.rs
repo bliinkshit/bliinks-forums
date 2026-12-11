@@ -7,6 +7,8 @@ mod render;
 mod routes;
 mod permissions;
 mod cfg;
+mod middleware;
+mod ratelimit;
 
 use std::sync::Arc;
 use axum::{
@@ -30,6 +32,7 @@ pub struct AppState {
     pub oauth_authorize_url: String,
     pub oauth_token_url: String,
     pub oauth_userinfo_url: String,
+    pub oauth_revoke_url: String,
     pub oauth_client_id: String,
     pub oauth_client_secret: String,
     pub oauth_redirect_uri: String,
@@ -59,8 +62,9 @@ async fn main() -> anyhow::Result<()> {
     let session_store = SqliteStore::new(pool.clone());
     session_store.migrate().await?;
 
+    let secure_cookies = CONFIG.general.secure_cookies.unwrap_or(!CONFIG.general.dev);
     let session_layer = SessionManagerLayer::new(session_store)
-        .with_secure(false)
+        .with_secure(secure_cookies)
         .with_http_only(true)
         .with_same_site(SameSite::Lax)
         .with_expiry(Expiry::OnInactivity(Duration::days(14)));
@@ -75,13 +79,14 @@ async fn main() -> anyhow::Result<()> {
         oauth_authorize_url: format!("{}/oauth/authorize", CONFIG.oauth.base_url.trim_end_matches('/')),
         oauth_token_url:     format!("{}/oauth/token",     CONFIG.oauth.base_url.trim_end_matches('/')),
         oauth_userinfo_url:  format!("{}/oauth/userinfo",  CONFIG.oauth.base_url.trim_end_matches('/')),
+        oauth_revoke_url:    format!("{}/oauth/token/revoke", CONFIG.oauth.base_url.trim_end_matches('/')),
         oauth_client_id:     CONFIG.oauth.client_id.clone(),
         oauth_client_secret: CONFIG.oauth.client_secret.clone(),
         oauth_redirect_uri:  CONFIG.oauth.redirect_uri.clone(),
         emojis: crate::filters::emoji::scan_emoji_names(),
     });
 
-    let mut app = Router::new()
+    let app = Router::new()
         .route("/", get(routes::categories::index))
         .route("/categories/:slug", get(routes::categories::show))
         .route("/categories/:slug/new", get(routes::categories::new_thread_form))
@@ -92,7 +97,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/categories/:slug/posts/:post_id/edit", post(routes::posts::edit_post))
         .route("/login", get(routes::auth_routes::login_page))
         .route("/auth/callback", get(routes::auth_routes::oauth_callback))
-        .route("/logout", get(routes::auth_routes::logout))
+        .route("/logout", post(routes::auth_routes::logout))
         .route("/settings", get(routes::settings::settings_page))
         .route("/settings/avatar", post(routes::settings::upload_avatar_handler))
         .route("/settings/signature", post(routes::settings::set_signature_handler))
@@ -113,13 +118,12 @@ async fn main() -> anyhow::Result<()> {
         .nest_service("/static", ServeDir::new("static"))
         .nest_service("/uploads", ServeDir::new("uploads"));
 
-    if CONFIG.general.dev {
-        app = app.route("/auth/dev-login", get(routes::auth_routes::dev_login));
-    }
-
     let app = app
         .with_state(state)
-        .layer(session_layer);
+        .layer(axum::extract::DefaultBodyLimit::max(12 * 1024 * 1024))
+        .layer(session_layer)
+        .layer(axum::middleware::from_fn(middleware::csrf_protect))
+        .layer(axum::middleware::from_fn(middleware::security_headers));
 
     info!("listening on http://{}", CONFIG.server.addr());
 

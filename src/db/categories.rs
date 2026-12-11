@@ -11,6 +11,7 @@ pub async fn list_categories(pool: &SqlitePool) -> sqlx::Result<Vec<Category>> {
     sqlx::query_as(
         "SELECT id, slug, name, description, position, created_at, parent_id
          FROM categories
+         WHERE deleted_at IS NULL
          ORDER BY position ASC, id ASC"
     )
     .fetch_all(pool)
@@ -62,7 +63,7 @@ pub async fn list_categories_summary(pool: &SqlitePool) -> sqlx::Result<Vec<Cate
         ) latest_reply ON latest_reply.parent_id = t.id
         LEFT JOIN posts r ON r.parent_id = t.id AND r.created_at = latest_reply.created_at
         LEFT JOIN users lu ON lu.id = COALESCE(r.author_id, t.author_id)
-        WHERE c.parent_id IS NULL
+        WHERE c.parent_id IS NULL AND c.deleted_at IS NULL
         ORDER BY c.position ASC, c.id ASC"
     )
     .fetch_all(pool)
@@ -110,7 +111,7 @@ pub async fn list_subcategories_summary(
         ) latest_reply ON latest_reply.parent_id = t.id
         LEFT JOIN posts r ON r.parent_id = t.id AND r.created_at = latest_reply.created_at
         LEFT JOIN users lu ON lu.id = COALESCE(r.author_id, t.author_id)
-        WHERE c.parent_id = ?
+        WHERE c.parent_id = ? AND c.deleted_at IS NULL
         ORDER BY c.position ASC, c.id ASC"
     )
     .bind(parent_id)
@@ -121,7 +122,7 @@ pub async fn list_subcategories_summary(
 pub async fn get_category_by_id(pool: &SqlitePool, id: i64) -> sqlx::Result<Option<Category>> {
     sqlx::query_as(
         "SELECT id, slug, name, description, position, created_at, parent_id
-         FROM categories WHERE id = ?"
+         FROM categories WHERE id = ? AND deleted_at IS NULL"
     )
     .bind(id)
     .fetch_optional(pool)
@@ -131,7 +132,7 @@ pub async fn get_category_by_id(pool: &SqlitePool, id: i64) -> sqlx::Result<Opti
 pub async fn get_category_by_slug(pool: &SqlitePool, slug: &str) -> sqlx::Result<Option<Category>> {
     sqlx::query_as(
         "SELECT id, slug, name, description, position, created_at, parent_id
-         FROM categories WHERE slug = ?"
+         FROM categories WHERE slug = ? AND deleted_at IS NULL"
     )
     .bind(slug)
     .fetch_optional(pool)
@@ -160,13 +161,34 @@ pub async fn create_category(
     .await
 }
 
-pub async fn delete_category(pool: &SqlitePool, id: i64) -> sqlx::Result<bool> {
-    let rows = sqlx::query("DELETE FROM categories WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?
-        .rows_affected();
-    Ok(rows > 0)
+pub async fn delete_category(pool: &SqlitePool, id: i64, actor_id: &str) -> sqlx::Result<bool> {
+    let mut tx = pool.begin().await?;
+
+    let rows = sqlx::query(
+        "UPDATE categories SET deleted_at = datetime('now')
+         WHERE id = ? AND deleted_at IS NULL"
+    )
+    .bind(id)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+
+    if rows == 0 {
+        tx.rollback().await?;
+        return Ok(false);
+    }
+
+    sqlx::query(
+        "INSERT INTO audit_log (actor_id, action, target) VALUES (?, ?, ?)"
+    )
+    .bind(actor_id)
+    .bind("category.delete")
+    .bind(id.to_string())
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(true)
 }
 
 pub async fn update_category(
@@ -180,7 +202,7 @@ pub async fn update_category(
 ) -> sqlx::Result<bool> {
     let rows = sqlx::query(
         "UPDATE categories SET slug = ?, name = ?, description = ?, position = ?, parent_id = ?
-         WHERE id = ?"
+         WHERE id = ? AND deleted_at IS NULL"
     )
     .bind(slug)
     .bind(name)

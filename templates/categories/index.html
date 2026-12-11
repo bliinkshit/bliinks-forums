@@ -34,7 +34,7 @@
         <td class="categories-lastpost">
           {% if category.last_thread_id %}
             <a class="categories-username" href="/categories/{{ category.slug }}/posts/{{ category.last_thread_id }}">
-              {{ category.last_thread_title | safe }}
+              {{ category.last_thread_title }}
             </a>
             <div class="categories-date">
               {% set last_post_name = category.last_post_display_name | default(value=category.last_post_username) %}

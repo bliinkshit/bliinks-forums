@@ -20,7 +20,11 @@
   <span{% if current_user.color %} style="color: {{ current_user.color }}"{% endif %}>{{ profile_name }}</span>
 </a>
           </li>
-          <li><a href="/logout">Logout</a></li>
+          <li>
+            <form method="post" action="/logout" style="display:inline">
+              <button type="submit" style="background:none;border:none;color:inherit;cursor:pointer;font:inherit;padding:0">Logout</button>
+            </form>
+          </li>
         {% else %}
           <li><a href="/login">Login</a></li>
         {% endif %}

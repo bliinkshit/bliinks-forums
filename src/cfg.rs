@@ -18,6 +18,7 @@ pub struct Server {
 #[derive(Debug, Deserialize)]
 pub struct General {
     pub dev: bool,
+    pub secure_cookies: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

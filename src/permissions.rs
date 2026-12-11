@@ -114,7 +114,7 @@ pub fn require(
     }
 
     if user.is_none() {
-        return if action == Action::Read {
+        return if action == Action::Read && perms.allows(Action::Read) {
             Ok(())
         } else {
             Err(AppError::Forbidden)

@@ -16,9 +16,7 @@ pub async fn load_resolved(
 ) -> sqlx::Result<ResolvedPerms> {
     let role_id = match role_id {
         Some(id) => id,
-        // Guest — no role, no grants. permissions::require handles guests
-        // before ever consulting ResolvedPerms.
-        None => return Ok(ResolvedPerms::default()),
+        None => crate::permissions::ROLE_USER,
     };
 
     let rtype = resource_type.as_str();

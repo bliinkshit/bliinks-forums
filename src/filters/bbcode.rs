@@ -66,6 +66,25 @@ impl HtmlTagWriter for SizeTag {
     fn standalone_tag(&self, _w: &dyn HtmlTokenWriter, _token: &Token<'_, ()>, _out: &mut String) {}
 }
 
+fn sanitize_url(raw: &str) -> String {
+    let raw = raw.strip_prefix('=').unwrap_or(raw).trim();
+    let lower = raw.to_ascii_lowercase();
+
+    if !(lower.starts_with("http://") || lower.starts_with("https://")) {
+        return "#".to_string();
+    }
+
+    if raw.chars().any(|c| {
+        c.is_control()
+            || c.is_whitespace()
+            || matches!(c, '"' | '\'' | '<' | '>' | '`' | '\\')
+    }) {
+        return "#".to_string();
+    }
+
+    raw.replace('&', "&amp;")
+}
+
 struct UrlTag;
 
 impl HtmlTagWriter for UrlTag {
@@ -74,16 +93,7 @@ impl HtmlTagWriter for UrlTag {
     }
 
     fn open_tag(&self, _w: &dyn HtmlTokenWriter, token: &Token<'_, ()>, out: &mut String) {
-        let href = token.args().unwrap_or("#");
-        let href = href.strip_prefix('=')
-            .unwrap_or(href)          // if no '=', keep original
-            .trim();
-        // Only allow http/https to prevent javascript: URLs etc.
-        let safe_href = if href.starts_with("http://") || href.starts_with("https://") {
-            href
-        } else {
-            "#"
-        };
+        let safe_href = sanitize_url(token.args().unwrap_or("#"));
 
         out.push_str(&format!("<a href=\"{safe_href}\" rel=\"nofollow noopener\">"));
     }
@@ -139,16 +149,7 @@ impl HtmlTagWriter for ImgTag {
     }
 
     fn open_tag(&self, _w: &dyn HtmlTokenWriter, token: &Token<'_, ()>, out: &mut String) {
-        let src = token.args().unwrap_or("#");
-        let src = src.strip_prefix('=')
-            .unwrap_or(src)          // if no '=', keep original
-            .trim();
-        // Only allow http/https to prevent javascript: URLs etc.
-        let safe_src = if src.starts_with("http://") || src.starts_with("https://") {
-            src
-        } else {
-            "#"
-        };
+        let safe_src = sanitize_url(token.args().unwrap_or("#"));
 
         out.push_str(&format!("<img src=\"{safe_src}\" alt=\""));
     }

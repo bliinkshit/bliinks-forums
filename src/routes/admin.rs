@@ -9,7 +9,7 @@ use serde::Deserialize;
 use tera::Context;
 
 use crate::{
-    auth::RequireUser,
+    auth::RequireAdmin,
     db,
     error::AppError,
     permissions::{self, ResourceType},
@@ -19,7 +19,7 @@ use crate::{
 
 pub async fn new_category_form(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
 ) -> Result<Html<String>, AppError> {
     let start = Instant::now();
     permissions::require_admin(&user)?;
@@ -39,7 +39,7 @@ pub async fn new_category_form(
 
 pub async fn new_subcategory_form(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(id): Path<i64>,
 ) -> Result<Html<String>, AppError> {
     let start = Instant::now();
@@ -92,7 +92,7 @@ pub struct NewCategoryForm {
 
 pub async fn create_category(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Form(form): Form<NewCategoryForm>,
 ) -> Result<Redirect, AppError> {
     permissions::require_admin(&user)?;
@@ -112,7 +112,7 @@ pub async fn create_category(
 
 pub async fn edit_category_form(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(id): Path<i64>,
 ) -> Result<Html<String>, AppError> {
     let start = Instant::now();
@@ -138,7 +138,7 @@ pub async fn edit_category_form(
 
 pub async fn update_category(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(id): Path<i64>,
     Form(form): Form<NewCategoryForm>,
 ) -> Result<Redirect, AppError> {
@@ -164,12 +164,12 @@ pub async fn update_category(
 
 pub async fn delete_category(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(id): Path<i64>,
 ) -> Result<Redirect, AppError> {
     permissions::require_admin(&user)?;
 
-    let found = db::categories::delete_category(&state.pool, id).await?;
+    let found = db::categories::delete_category(&state.pool, id, &user.id).await?;
     if !found {
         return Err(AppError::NotFound);
     }
@@ -179,7 +179,7 @@ pub async fn delete_category(
 
 pub async fn toggle_category_readonly(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(id): Path<i64>,
 ) -> Result<Redirect, AppError> {
     permissions::require_admin(&user)?;
@@ -204,7 +204,7 @@ pub async fn toggle_category_readonly(
 
 pub async fn toggle_post_lock(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(post_id): Path<i64>,
 ) -> Result<Redirect, AppError> {
     permissions::require_admin(&user)?;
@@ -240,7 +240,7 @@ pub async fn toggle_post_lock(
 
 pub async fn delete_post(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(post_id): Path<i64>,
 ) -> Result<Redirect, AppError> {
     permissions::require_admin(&user)?;
@@ -268,7 +268,7 @@ pub async fn delete_post(
 
 pub async fn toggle_post_pin(
     State(state): State<Arc<AppState>>,
-    RequireUser(user): RequireUser,
+    RequireAdmin(user): RequireAdmin,
     Path(post_id): Path<i64>,
 ) -> Result<Redirect, AppError> {
     permissions::require_admin(&user)?;

@@ -80,6 +80,42 @@
     </div>
   </footer>
   <script>
+    (function() {
+      function csrfValue() {
+        var parts = document.cookie ? document.cookie.split(';') : [];
+        for (var i = 0; i < parts.length; i++) {
+          var p = parts[i].trim();
+          if (p.indexOf('csrf=') === 0) {
+            return decodeURIComponent(p.substring(5));
+          }
+        }
+        return '';
+      }
+
+      function applyCsrf() {
+        var token = csrfValue();
+        if (!token) return;
+        var forms = document.getElementsByTagName('form');
+        for (var i = 0; i < forms.length; i++) {
+          var form = forms[i];
+          var method = (form.getAttribute('method') || 'get').toLowerCase();
+          if (method !== 'post') continue;
+          var input = form.querySelector('input[name="csrf"]');
+          if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'csrf';
+            form.appendChild(input);
+          }
+          input.value = token;
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', applyCsrf);
+      document.addEventListener('submit', applyCsrf, true);
+      window.addEventListener('pageshow', applyCsrf);
+    })();
+
     //spoiler tags
     (function() {
       function hasClass(el, cls) {

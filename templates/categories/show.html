@@ -56,7 +56,7 @@
 <td class="categories-lastpost">
   {% if sub.last_thread_id %}
     <a class="categories-username" href="/categories/{{ sub.slug }}/posts/{{ sub.last_thread_id }}">
-      {{ sub.last_thread_title | safe }}
+      {{ sub.last_thread_title }}
     </a>
     <div class="categories-date">
       {% set last_post_name = sub.last_post_display_name | default(value=sub.last_post_username) %}
@@ -117,7 +117,7 @@
               <a href="/categories/{{ category.slug }}/posts/{{ thread.id }}">[deleted]</a>
             {% else %}
               <a href="/categories/{{ category.slug }}/posts/{{ thread.id }}">
-                {{ thread.title | safe }}
+                {{ thread.title }}
               </a>
             {% endif %}
           </div>
